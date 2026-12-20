@@ -12,6 +12,7 @@
   "mode.minecraftcinematics.control.auto": "Авто (AFK)",
   "mode.minecraftcinematics.control.semi_auto": "Полу-авто",
   "mode.minecraftcinematics.control.manual": "Ручной",
+  "mode.minecraftcinematics.target.classic_cinema": "Классика (Игрок и природа)",
   "message.minecraftcinematics.started": "Синематик запущен [%s]",
   "message.minecraftcinematics.stopped": "Синематик остановлен",
   "message.minecraftcinematics.target_changed": "Режим целей: %s",
@@ -31,5 +32,7 @@
   "config.minecraftcinematics.camera_speed": "Скорость камеры",
   "config.minecraftcinematics.pause_easter_egg": "ПрЕколь4ики",
   "button.minecraftcinematics.hide_pause_ui": "Убрать интерфейс",
-  "message.minecraftcinematics.restore_pause_ui": "Чтобы вернуть интерфейс, нажмите ESC снова"
+  "message.minecraftcinematics.restore_pause_ui": "Чтобы вернуть интерфейс, нажмите ESC снова",
+  "config.minecraftcinematics.player_chance": "Шанс игрока (%)",
+  "config.minecraftcinematics.player_chance.tooltip": "Чем меньше число, тем реже камера будет на игроке (и тем чаще будет показывать природу)."
 }

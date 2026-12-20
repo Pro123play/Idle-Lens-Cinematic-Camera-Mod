@@ -12,6 +12,7 @@
   "mode.minecraftcinematics.control.auto": "Auto (AFK)",
   "mode.minecraftcinematics.control.semi_auto": "Semi-Auto",
   "mode.minecraftcinematics.control.manual": "Manual",
+  "mode.minecraftcinematics.target.classic_cinema": "Classic (Player & Nature)",
   "message.minecraftcinematics.started": "Cinematic started [%s]",
   "message.minecraftcinematics.stopped": "Cinematic stopped",
   "message.minecraftcinematics.target_changed": "Target Mode: %s",
@@ -31,5 +32,7 @@
   "config.minecraftcinematics.camera_speed": "Camera Speed",
   "config.minecraftcinematics.pause_easter_egg": "Gags & Fun",
   "button.minecraftcinematics.hide_pause_ui": "Hide Interface",
-  "message.minecraftcinematics.restore_pause_ui": "Press ESC again to restore interface"
+  "message.minecraftcinematics.restore_pause_ui": "Press ESC again to restore interface",
+  "config.minecraftcinematics.player_chance": "Player vs Nature (%)",
+  "config.minecraftcinematics.player_chance.tooltip": "The lower the number, the less often the camera will focus on the player (showing nature more often)."
 }

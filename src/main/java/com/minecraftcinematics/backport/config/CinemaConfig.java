@@ -11,6 +11,7 @@ public class CinemaConfig {
     public static final ForgeConfigSpec.IntValue SHOT_MIN_SECONDS;
     public static final ForgeConfigSpec.IntValue SHOT_MAX_SECONDS;
     public static final ForgeConfigSpec.IntValue ORBIT_CHANCE_PERCENT;
+    public static final ForgeConfigSpec.IntValue PLAYER_SHOT_CHANCE_PERCENT;
     public static final ForgeConfigSpec.BooleanValue ENABLE_LETTERBOX;
     public static final ForgeConfigSpec.DoubleValue LETTERBOX_HEIGHT_PERCENT;
     public static final ForgeConfigSpec.DoubleValue LETTERBOX_FADE_SECONDS;
@@ -45,6 +46,11 @@ public class CinemaConfig {
                 .comment("Chance (0-100%) for dynamic camera flyby/orbit instead of static panning shots.")
                 .translation("config.minecraftcinematics.orbit_chance")
                 .defineInRange("orbitChancePercent", 75, 0, 100);
+
+        PLAYER_SHOT_CHANCE_PERCENT = BUILDER
+                .comment("Chance (0-100%) to focus on the player vs. nature/environment in Classic mode.")
+                .translation("config.minecraftcinematics.player_chance")
+                .defineInRange("playerShotChancePercent", 40, 0, 100);
 
         ENABLE_LETTERBOX = BUILDER
                 .comment("Draw cinematic black bars at the top and bottom of the screen.")

@@ -3,6 +3,7 @@ package com.minecraftcinematics.backport.client;
 import com.minecraftcinematics.backport.config.CinemaConfig;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -18,6 +19,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class SceneDirector {
 
     public enum TargetMode {
+        CLASSIC_CINEMA("mode.minecraftcinematics.target.classic_cinema"),
         PLAYER_ONLY("mode.minecraftcinematics.target.player_only"),
         PLAYER_AND_MOBS("mode.minecraftcinematics.target.player_and_mobs"),
         PLAYER_AND_PROPS("mode.minecraftcinematics.target.player_and_props"),
@@ -42,13 +44,16 @@ public class SceneDirector {
         ControlMode(String langKey) { this.langKey = langKey; }
     }
 
-    private static TargetMode targetMode = TargetMode.PLAYER_AND_MOBS;
+    private static TargetMode targetMode = TargetMode.CLASSIC_CINEMA;
     private static ControlMode controlMode = ControlMode.AUTO;
 
     private static boolean active = false;
     private static int ticksRemaining = 0;
     private static int elapsedTicks = 0;
     private static float motionPhase = 0.0F;
+
+    private static int consecutivePlayerShots = 0;
+    private static int consecutiveEnvShots = 0;
 
     private static Entity trackedEntity = null;
     private static double focusHeightRatio = 0.55;
@@ -67,9 +72,9 @@ public class SceneDirector {
     private static double orbitSpeed = 0.008;
     private static double orbitHeight = 0.6;
 
-    private static double latAmp = 0.45;
-    private static double vertAmp = 0.18;
-    private static double panSpeed = 0.035;
+    private static double latAmp = 0.15;
+    private static double vertAmp = 0.06;
+    private static double panSpeed = 0.04;
 
     private static float camYaw = 0.0F;
     private static float camPitch = 0.0F;
@@ -130,9 +135,11 @@ public class SceneDirector {
 
         active = true;
         motionPhase = 0.0F;
+        consecutivePlayerShots = 0;
+        consecutiveEnvShots = 0;
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 
-        Vec3 chest = mc.player.position().add(0, mc.player.getEyeHeight() * 0.75, 0);
+        Vec3 chest = mc.player.position().add(0, mc.player.getEyeHeight() * 0.72, 0);
         currentCamPos = chest.add(0, 0.8, -4.5);
         currentFocusPos = chest;
         camYaw = mc.player.getYRot();
@@ -183,42 +190,68 @@ public class SceneDirector {
         if (player == null) return;
 
         int radius = CinemaConfig.SCAN_RADIUS.get();
-        TargetScanner.ShotTarget chosenTarget = null;
+        Vec3 chest = player.position().add(0, player.getEyeHeight() * 0.72, 0);
+        double yawRad = Math.toRadians(player.getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad));
+        Vec3 right = new Vec3(-forward.z, 0, forward.x);
 
-        switch (targetMode) {
-            case PLAYER_ONLY -> chosenTarget = getPlayerTarget(player);
-            case PLAYER_AND_MOBS -> {
-                if (ThreadLocalRandom.current().nextDouble() < 0.55) {
+        // Режим "Классика: игрок и природа" — чередует героя и атмосферные пейзажи как в оригинале
+        if (targetMode == TargetMode.CLASSIC_CINEMA) {
+            int chance = CinemaConfig.PLAYER_SHOT_CHANCE_PERCENT.get();
+            boolean choosePlayer = ThreadLocalRandom.current().nextInt(100) < chance;
+            if (chance > 0 && chance < 100) {
+                if (consecutivePlayerShots >= 2) choosePlayer = false;
+                if (consecutiveEnvShots >= 3) choosePlayer = true;
+            }
+
+            if (choosePlayer) {
+                consecutivePlayerShots++;
+                consecutiveEnvShots = 0;
+                trackedEntity = player;
+                focusHeightRatio = 0.72;
+                applyShotSetup(player, chest, forward, right, false);
+            } else {
+                consecutiveEnvShots++;
+                consecutivePlayerShots = 0;
+                trackedEntity = null;
+                applyShotSetup(player, chest, forward, right, true);
+            }
+        } else {
+            TargetScanner.ShotTarget chosenTarget = null;
+            switch (targetMode) {
+                case PLAYER_ONLY -> chosenTarget = getPlayerTarget(player);
+                case PLAYER_AND_MOBS -> {
+                    if (ThreadLocalRandom.current().nextDouble() < 0.55) {
+                        chosenTarget = TargetScanner.findMobTarget(player, radius);
+                    }
+                    if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
+                }
+                case PLAYER_AND_PROPS -> {
+                    if (ThreadLocalRandom.current().nextDouble() < 0.6) {
+                        chosenTarget = TargetScanner.findPropOrLightTarget(player, radius);
+                    }
+                    if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
+                }
+                case MOBS_AND_PROPS_ONLY -> {
+                    if (ThreadLocalRandom.current().nextBoolean()) {
+                        chosenTarget = TargetScanner.findMobTarget(player, radius);
+                        if (chosenTarget == null) chosenTarget = TargetScanner.findPropOrLightTarget(player, radius);
+                    } else {
+                        chosenTarget = TargetScanner.findPropOrLightTarget(player, radius);
+                        if (chosenTarget == null) chosenTarget = TargetScanner.findMobTarget(player, radius);
+                    }
+                    if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
+                }
+                case MOBS_ONLY -> {
                     chosenTarget = TargetScanner.findMobTarget(player, radius);
+                    if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
                 }
-                if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
             }
-            case PLAYER_AND_PROPS -> {
-                if (ThreadLocalRandom.current().nextDouble() < 0.6) {
-                    chosenTarget = TargetScanner.findPropOrLightTarget(player, radius);
-                }
-                if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
-            }
-            case MOBS_AND_PROPS_ONLY -> {
-                if (ThreadLocalRandom.current().nextBoolean()) {
-                    chosenTarget = TargetScanner.findMobTarget(player, radius);
-                    if (chosenTarget == null) chosenTarget = TargetScanner.findPropOrLightTarget(player, radius);
-                } else {
-                    chosenTarget = TargetScanner.findPropOrLightTarget(player, radius);
-                    if (chosenTarget == null) chosenTarget = TargetScanner.findMobTarget(player, radius);
-                }
-                if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
-            }
-            case MOBS_ONLY -> {
-                chosenTarget = TargetScanner.findMobTarget(player, radius);
-                if (chosenTarget == null) chosenTarget = getPlayerTarget(player);
-            }
+
+            trackedEntity = chosenTarget.entity;
+            focusHeightRatio = (trackedEntity instanceof Player) ? 0.72 : 0.55;
+            applyShotSetup(player, chosenTarget.focusPoint, forward, right, false);
         }
-
-        trackedEntity = chosenTarget.entity;
-        focusHeightRatio = (trackedEntity instanceof Player) ? 0.72 : 0.55;
-
-        setupCameraPreset(player, chosenTarget);
 
         int minTicks = CinemaConfig.SHOT_MIN_SECONDS.get() * 20;
         int maxTicks = Math.max(minTicks + 20, CinemaConfig.SHOT_MAX_SECONDS.get() * 20);
@@ -233,6 +266,47 @@ public class SceneDirector {
         CameraController.cutTo(currentCamPos, camYaw, camPitch);
     }
 
+    private static void applyShotSetup(Player player, Vec3 targetPoint, Vec3 forward, Vec3 right, boolean envMode) {
+        boolean indoors = !player.level().canSeeSky(BlockPos.containing(targetPoint));
+        CameraShotLibrary.ShotSetup setup = envMode
+                ? CameraShotLibrary.buildEnvironmentShot(player, targetPoint, forward, right)
+                : CameraShotLibrary.buildEntityShot(forward, right, indoors);
+
+        baseFocusPos = envMode ? setup.focusOffset : targetPoint.add(setup.focusOffset);
+        targetRelativeOffset = setup.camOffset;
+        Vec3 rawCamPos = envMode ? setup.camOffset : baseFocusPos.add(targetRelativeOffset);
+        baseCamPos = resolveCollisions(player.level(), player, rawCamPos, baseFocusPos);
+
+        // Если камера упёрлась слишком близко в стену (меньше 2.4 блока) — ставим запасной свободный ракурс
+        if (!envMode && baseCamPos.distanceTo(baseFocusPos) < 2.4) {
+            double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
+            targetRelativeOffset = new Vec3(Math.cos(angle) * 3.8, 0.9, Math.sin(angle) * 3.8);
+            baseCamPos = resolveCollisions(player.level(), player, baseFocusPos.add(targetRelativeOffset), baseFocusPos);
+        }
+
+        currentCamPos = baseCamPos;
+        currentFocusPos = baseFocusPos;
+
+        isOrbitShot = setup.isOrbit;
+        orbitAngle = setup.orbitAngle;
+        orbitRadius = setup.orbitRadius;
+        orbitHeight = setup.orbitHeight;
+        orbitSpeed = setup.orbitSpeed;
+        latAmp = setup.latAmp;
+        vertAmp = setup.vertAmp;
+        panSpeed = setup.panSpeed;
+
+        if (setup.customRightAxis != null && setup.customUpAxis != null) {
+            rightAxis = setup.customRightAxis;
+            upAxis = setup.customUpAxis;
+        } else {
+            Vec3 look = baseFocusPos.subtract(baseCamPos).normalize();
+            Vec3 r = new Vec3(-look.z, 0, look.x);
+            rightAxis = r.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : r.normalize();
+            upAxis = rightAxis.cross(look).normalize();
+        }
+    }
+
     private static TargetScanner.ShotTarget getPlayerTarget(Player player) {
         return new TargetScanner.ShotTarget(
                 player.position().add(0, player.getEyeHeight() * 0.72, 0),
@@ -242,61 +316,10 @@ public class SceneDirector {
         );
     }
 
-    private static void setupCameraPreset(Player player, TargetScanner.ShotTarget target) {
-        baseFocusPos = target.focusPoint;
-        double speedMult = CinemaConfig.CAMERA_SPEED_MULTIPLIER.get();
-        double orbitChance = CinemaConfig.ORBIT_CHANCE_PERCENT.get() / 100.0;
-        boolean wantOrbit = ThreadLocalRandom.current().nextDouble() < orbitChance;
-
-        Vec3 bestCam = baseFocusPos.add(0, 1.5, -4.5);
-        for (int attempt = 0; attempt < 6; attempt++) {
-            int style = ThreadLocalRandom.current().nextInt(3);
-            double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
-            double dist = switch (style) {
-                case 0 -> ThreadLocalRandom.current().nextDouble(3.6, 5.2);
-                case 1 -> ThreadLocalRandom.current().nextDouble(5.2, 8.8);
-                default -> ThreadLocalRandom.current().nextDouble(4.0, 6.8);
-            };
-            double yOff = switch (style) {
-                case 2 -> ThreadLocalRandom.current().nextDouble(1.8, 3.2);
-                default -> ThreadLocalRandom.current().nextDouble(0.3, 1.4);
-            };
-
-            Vec3 candidateOffset = new Vec3(Math.cos(angle) * dist, yOff, Math.sin(angle) * dist);
-            Vec3 candidateCam = resolveCollisions(player.level(), player, baseFocusPos.add(candidateOffset), baseFocusPos);
-
-            if (candidateCam.distanceTo(baseFocusPos) >= 2.6) {
-                isOrbitShot = wantOrbit;
-                orbitAngle = angle;
-                orbitRadius = dist;
-                orbitHeight = yOff;
-                orbitSpeed = (ThreadLocalRandom.current().nextBoolean() ? 1 : -1) * ThreadLocalRandom.current().nextDouble(0.006, 0.012) * speedMult;
-                targetRelativeOffset = candidateOffset;
-                bestCam = candidateCam;
-                break;
-            }
-            bestCam = candidateCam;
-        }
-
-        baseCamPos = bestCam;
-        currentCamPos = baseCamPos;
-        currentFocusPos = baseFocusPos;
-
-        latAmp = ThreadLocalRandom.current().nextDouble(0.35, 0.75) * speedMult;
-        vertAmp = ThreadLocalRandom.current().nextDouble(0.12, 0.28) * speedMult;
-        panSpeed = ThreadLocalRandom.current().nextDouble(0.025, 0.045) * speedMult;
-
-        Vec3 look = baseFocusPos.subtract(baseCamPos).normalize();
-        Vec3 r = new Vec3(-look.z, 0, look.x);
-        rightAxis = r.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : r.normalize();
-        upAxis = rightAxis.cross(look).normalize();
-    }
-
     private static void updateCameraFrame(Minecraft mc) {
         Player player = mc.player;
         if (player == null) return;
 
-        // Если цель — живая сущность (игрок или моб), плавно двигаем точку фокуса и камеру за ней
         if (trackedEntity != null) {
             if (!trackedEntity.isAlive() || trackedEntity.isRemoved()) {
                 ticksRemaining = 0;
@@ -331,21 +354,21 @@ public class SceneDirector {
         );
         desiredCam = resolveCollisions(player.level(), player, desiredCam.add(handShake), desiredFocus);
 
-        if (desiredCam.distanceTo(desiredFocus) < 2.2) {
+        if (trackedEntity != null && desiredCam.distanceTo(desiredFocus) < 2.2) {
             ticksRemaining = 0;
             return;
         }
 
-        currentCamPos = currentCamPos.lerp(desiredCam, 0.08);
-        currentFocusPos = currentFocusPos.lerp(desiredFocus, 0.10);
+        currentCamPos = currentCamPos.lerp(desiredCam, 0.07);
+        currentFocusPos = currentFocusPos.lerp(desiredFocus, 0.09);
 
         Vec3 look = currentFocusPos.subtract(currentCamPos);
         double horiz = Math.sqrt(look.x * look.x + look.z * look.z);
         float targetYaw = (float) Math.toDegrees(Math.atan2(look.z, look.x)) - 90.0F;
         float targetPitch = Mth.clamp((float) -Math.toDegrees(Math.atan2(look.y, horiz)), -85.0F, 85.0F);
 
-        camYaw = Mth.rotLerp(0.10F, camYaw, targetYaw);
-        camPitch = Mth.lerp(0.10F, camPitch, targetPitch);
+        camYaw = Mth.rotLerp(0.09F, camYaw, targetYaw);
+        camPitch = Mth.lerp(0.09F, camPitch, targetPitch);
 
         CameraController.update(currentCamPos, camYaw, camPitch);
     }

@@ -1,11 +1,13 @@
-
 package com.minecraftcinematics.backport.client;
 
 import com.minecraftcinematics.backport.config.CinemaConfig;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -31,17 +33,18 @@ public class CinemaConfigScreen extends Screen {
         saveActions.clear();
         labels.clear();
 
-        int leftCol = this.width / 2 - 185;
+        int leftCol = this.width / 2 - 190;
         int rightCol = this.width / 2 + 15;
         int y = 32;
         int stepY = 25;
 
-        // Левая колонка: числовые поля с ручным вводом
-        addIntField(leftCol, y, "config.minecraftcinematics.afk_timeout", CinemaConfig.AFK_TIMEOUT_SECONDS, 5, 3600);
-        addIntField(leftCol, y + stepY, "config.minecraftcinematics.scan_radius", CinemaConfig.SCAN_RADIUS, 8, 128);
-        addIntField(leftCol, y + stepY * 2, "config.minecraftcinematics.shot_min", CinemaConfig.SHOT_MIN_SECONDS, 2, 60);
-        addIntField(leftCol, y + stepY * 3, "config.minecraftcinematics.shot_max", CinemaConfig.SHOT_MAX_SECONDS, 3, 120);
-        addIntField(leftCol, y + stepY * 4, "config.minecraftcinematics.orbit_chance", CinemaConfig.ORBIT_CHANCE_PERCENT, 0, 100);
+        // Левая колонка: числовые поля
+        addIntField(leftCol, y, "config.minecraftcinematics.afk_timeout", null, CinemaConfig.AFK_TIMEOUT_SECONDS, 5, 3600);
+        addIntField(leftCol, y + stepY, "config.minecraftcinematics.scan_radius", null, CinemaConfig.SCAN_RADIUS, 8, 128);
+        addIntField(leftCol, y + stepY * 2, "config.minecraftcinematics.shot_min", null, CinemaConfig.SHOT_MIN_SECONDS, 2, 60);
+        addIntField(leftCol, y + stepY * 3, "config.minecraftcinematics.shot_max", null, CinemaConfig.SHOT_MAX_SECONDS, 3, 120);
+        addIntField(leftCol, y + stepY * 4, "config.minecraftcinematics.orbit_chance", null, CinemaConfig.ORBIT_CHANCE_PERCENT, 0, 100);
+        addIntField(leftCol, y + stepY * 5, "config.minecraftcinematics.player_chance", "config.minecraftcinematics.player_chance.tooltip", CinemaConfig.PLAYER_SHOT_CHANCE_PERCENT, 0, 100);
 
         // Правая колонка: переключатели и дробные поля
         addBoolButton(rightCol, y, "config.minecraftcinematics.enable_letterbox", CinemaConfig.ENABLE_LETTERBOX);
@@ -57,17 +60,32 @@ public class CinemaConfigScreen extends Screen {
     }
     private void addBoolButton(int x, int y, String key, ForgeConfigSpec.BooleanValue val) {
         this.addRenderableWidget(CycleButton.onOffBuilder(val.get())
-                .create(x, y, 170, 20, Component.translatable(key), (btn, newVal) -> {
+                .create(x, y, 175, 20, Component.translatable(key), (btn, newVal) -> {
                     val.set(newVal);
                     CinemaConfig.SPEC.save();
                 }));
     }
 
-    private void addIntField(int x, int y, String key, ForgeConfigSpec.IntValue val, int min, int max) {
+    private void addIntField(int x, int y, String key, String tooltipKey, ForgeConfigSpec.IntValue val, int min, int max) {
         labels.add(new LabelEntry(Component.translatable(key), x, y + 6));
-        EditBox box = new EditBox(this.font, x + 122, y + 1, 48, 18, Component.translatable(key));
+
+        EditBox box = new EditBox(this.font, x + 132, y + 1, 44, 18, Component.translatable(key));
         box.setValue(String.valueOf(val.get()));
         box.setFilter(s -> s.matches("\\d*"));
+
+        if (tooltipKey != null) {
+            Tooltip tip = Tooltip.create(Component.translatable(tooltipKey));
+            box.setTooltip(tip);
+            // Невидимая зона поверх самой текстовой надписи, чтобы тот же квадратный тултип работал и при наведении на текст
+            AbstractWidget labelHover = new AbstractWidget(x, y, 130, 20, Component.empty()) {
+                @Override protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {}
+                @Override protected void updateWidgetNarration(NarrationElementOutput out) {}
+            };
+            labelHover.active = false;
+            labelHover.setTooltip(tip);
+            this.addRenderableWidget(labelHover);
+        }
+
         this.addRenderableWidget(box);
 
         saveActions.add(() -> {
@@ -80,7 +98,7 @@ public class CinemaConfigScreen extends Screen {
 
     private void addDoubleField(int x, int y, String key, ForgeConfigSpec.DoubleValue val, double min, double max) {
         labels.add(new LabelEntry(Component.translatable(key), x, y + 6));
-        EditBox box = new EditBox(this.font, x + 122, y + 1, 48, 18, Component.translatable(key));
+        EditBox box = new EditBox(this.font, x + 132, y + 1, 44, 18, Component.translatable(key));
         box.setValue(String.valueOf(val.get()));
         box.setFilter(s -> s.matches("\\d*([.,]\\d*)?"));
         this.addRenderableWidget(box);
