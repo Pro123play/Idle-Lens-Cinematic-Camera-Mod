@@ -124,5 +124,3 @@ Click **Mods → Idle Lens: Cinematic Camera Mod → Config** in-game (or edit `
 3. Поместите скачанный `.jar`-файл в папку `.minecraft/mods`.
 4. *(Мод работает только на стороне клиента — установка на сервер не требуется.)*
 ***
-
-***
